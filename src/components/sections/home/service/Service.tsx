@@ -69,17 +69,17 @@ export function Service() {
   return (
     <section ref={containerRef} className="">
       {/* Header */}
-      <div className="service-container  container h-screen bg-stone-100 relative overflow-hidden">
-        <div className="absolute top-8 left-8 right-8 flex justify-between items-start z-10">
+      <div className="service-container  container h-screen bg-stone-100 relative overflow-hidden max-lg:h-auto max-lg:overflow-visible max-lg:px-4 max-lg:py-10">
+        <div className="absolute top-8 left-8 right-8 flex justify-between items-start z-10 max-lg:static max-lg:flex-col max-lg:gap-3">
           <h1 className="text-4xl font-bold text-foreground">Service</h1>
-          <p className="text-lg text-foreground max-w-md text-right font-medium">
+          <p className="text-lg text-foreground max-w-md text-right font-medium max-lg:text-left">
             When everything is the same, it is the greatest opportunity to be different.
           </p>
         </div>
 
         {/* Main Content - 3 Large Cards */}
-        <div className=" h-full w-full flex items-center justify-center px-8 py-20 mt-10">
-          <div className="cards-flip-container grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-9 w-full h-full items-center">
+        <div className=" h-full w-full flex items-center justify-center px-8 py-20 mt-10 max-lg:h-auto max-lg:mt-0 max-lg:px-0 max-lg:pt-8 max-lg:pb-0 lg:max-[1439.98px]:mt-0 lg:max-[1439.98px]:pt-28 lg:max-[1439.98px]:pb-8">
+          <div className="cards-flip-container grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-9 w-full h-full items-center max-[1439.98px]:justify-items-center max-lg:h-auto md:max-lg:grid-cols-2 lg:max-[1439.98px]:grid-cols-3 lg:max-[1439.98px]:gap-6">
             {services.map((service, index) => (
               <ServiceCard
                 key={index}
