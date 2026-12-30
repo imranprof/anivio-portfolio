@@ -1,148 +1,204 @@
 import * as THREE from "three";
 
-export const hasAbrShaderAnimation = () => {
-  const containers = document.querySelectorAll(".image-shader-container");
-
-  if (!containers.length) {
-    console.warn("No .image-shader-container elements found");
-    return;
+const vertexShader = `
+  varying vec2 vUv;
+  void main() {
+    vUv = uv;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
   }
+`;
 
-  containers.forEach((container) => {
-    const imageElement = container.querySelector(".shadder-image");
-    if (!imageElement) return;
+const fragmentShader = `
+  varying vec2 vUv;
+  uniform sampler2D u_texture;
+  uniform vec2 u_mouse;
+  uniform vec2 u_prevMouse;
+  uniform float u_aberrationIntensity;
 
-    let easeFactor = 0.02;
-    let scene, camera, renderer, planeMesh;
-    let mousePosition = { x: 0.5, y: 0.5 };
-    let targetMousePosition = { x: 0.5, y: 0.5 };
-    let aberrationIntensity = 0.0;
-    let prevPosition = { x: 0.5, y: 0.5 };
+  void main() {
+    vec2 gridUV = floor(vUv * vec2(20.0, 20.0)) / vec2(20.0, 20.0);
+    vec2 centerOfPixel = gridUV + vec2(1.0/20.0, 1.0/20.0);
 
-    const vertexShader = `
-      varying vec2 vUv;
-      void main() {
-        vUv = uv;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-      }
-    `;
+    vec2 mouseDirection = u_mouse - u_prevMouse;
+    vec2 pixelToMouseDirection = centerOfPixel - u_mouse;
+    float pixelDistanceToMouse = length(pixelToMouseDirection);
+    float strength = smoothstep(0.3, 0.0, pixelDistanceToMouse);
+    vec2 uvOffset = strength * -mouseDirection * 0.2;
+    vec2 uv = vUv - uvOffset;
 
-    const fragmentShader = `
-      varying vec2 vUv;
-      uniform sampler2D u_texture;    
-      uniform vec2 u_mouse;
-      uniform vec2 u_prevMouse;
-      uniform float u_aberrationIntensity;
+    vec4 colorR = texture2D(u_texture, uv + vec2(strength * u_aberrationIntensity * 0.01, 0.0));
+    vec4 colorG = texture2D(u_texture, uv);
+    vec4 colorB = texture2D(u_texture, uv - vec2(strength * u_aberrationIntensity * 0.01, 0.0));
 
-      void main() {
-          vec2 gridUV = floor(vUv * vec2(20.0, 20.0)) / vec2(20.0, 20.0);
-          vec2 centerOfPixel = gridUV + vec2(1.0/20.0, 1.0/20.0);
-          
-          vec2 mouseDirection = u_mouse - u_prevMouse;
-          vec2 pixelToMouseDirection = centerOfPixel - u_mouse;
-          float pixelDistanceToMouse = length(pixelToMouseDirection);
-          float strength = smoothstep(0.3, 0.0, pixelDistanceToMouse);
-          vec2 uvOffset = strength * -mouseDirection * 0.2;
-          vec2 uv = vUv - uvOffset;
+    gl_FragColor = vec4(colorR.r, colorG.g, colorB.b, 1.0);
+  }
+`;
 
-          vec4 colorR = texture2D(u_texture, uv + vec2(strength * u_aberrationIntensity * 0.01, 0.0));
-          vec4 colorG = texture2D(u_texture, uv);
-          vec4 colorB = texture2D(u_texture, uv - vec2(strength * u_aberrationIntensity * 0.01, 0.0));
+const EASE = 0.02;
+const SETTLED = 0.0005;
 
-          gl_FragColor = vec4(colorR.r, colorG.g, colorB.b, 1.0);
-      }
-    `;
+// ONE WebGL context shared by every card
+let shared = null;
 
-    function initializeScene(texture) {
-      scene = new THREE.Scene();
+function getShared() {
+  if (shared) return shared;
 
-      camera = new THREE.PerspectiveCamera(
-        80,
-        imageElement.offsetWidth / imageElement.offsetHeight,
-        0.01,
-        10
-      );
-      camera.position.z = 1;
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(80, 1, 0.01, 10);
+  camera.position.z = 1;
 
-      const shaderUniforms = {
-        u_mouse: { value: new THREE.Vector2() },
-        u_prevMouse: { value: new THREE.Vector2() },
-        u_aberrationIntensity: { value: 0.0 },
-        u_texture: { value: texture },
-      };
-
-      planeMesh = new THREE.Mesh(
-        new THREE.PlaneGeometry(2, 2),
-        new THREE.ShaderMaterial({
-          uniforms: shaderUniforms,
-          vertexShader,
-          fragmentShader,
-        })
-      );
-
-      scene.add(planeMesh);
-
-      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-      renderer.setSize(imageElement.offsetWidth, imageElement.offsetHeight);
-
-      container.appendChild(renderer.domElement);
-      imageElement.style.display = "none"; // hide original img
-    }
-
-    function animateScene() {
-      requestAnimationFrame(animateScene);
-
-      mousePosition.x += (targetMousePosition.x - mousePosition.x) * easeFactor;
-      mousePosition.y += (targetMousePosition.y - mousePosition.y) * easeFactor;
-
-      planeMesh.material.uniforms.u_mouse.value.set(
-        mousePosition.x,
-        1.0 - mousePosition.y
-      );
-
-      planeMesh.material.uniforms.u_prevMouse.value.set(
-        prevPosition.x,
-        1.0 - prevPosition.y
-      );
-
-      planeMesh.material.uniforms.u_aberrationIntensity.value = Math.max(
-        0.0,
-        aberrationIntensity - 0.05
-      );
-
-      renderer.render(scene, camera);
-    }
-
-    function handleMouseMove(event) {
-      const rect = container.getBoundingClientRect();
-      prevPosition = { ...targetMousePosition };
-      targetMousePosition.x = (event.clientX - rect.left) / rect.width;
-      targetMousePosition.y = (event.clientY - rect.top) / rect.height;
-      aberrationIntensity = 1;
-    }
-
-    function handleMouseEnter(event) {
-      const rect = container.getBoundingClientRect();
-      mousePosition.x = targetMousePosition.x =
-        (event.clientX - rect.left) / rect.width;
-      mousePosition.y = targetMousePosition.y =
-        (event.clientY - rect.top) / rect.height;
-    }
-
-    function handleMouseLeave() {
-      targetMousePosition = { ...prevPosition };
-    }
-
-    // Attach listeners to this specific container
-    container.addEventListener("mousemove", handleMouseMove);
-    container.addEventListener("mouseenter", handleMouseEnter);
-    container.addEventListener("mouseleave", handleMouseLeave);
-
-    // Load and initialize texture
-    const loader = new THREE.TextureLoader();
-    loader.load(imageElement.src, (texture) => {
-      initializeScene(texture);
-      animateScene();
-    });
+  const material = new THREE.ShaderMaterial({
+    uniforms: {
+      u_mouse: { value: new THREE.Vector2() },
+      u_prevMouse: { value: new THREE.Vector2() },
+      u_aberrationIntensity: { value: 0 },
+      u_texture: { value: null },
+    },
+    vertexShader,
+    fragmentShader,
   });
+
+  scene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material));
+  shared = { renderer, scene, camera, material, width: 0, height: 0 };
+  return shared;
+}
+
+/**
+ * @param {HTMLElement | null} card
+ * @returns {(() => void) | undefined} cleanup
+ */
+export const hasAbrShaderAnimation = (card) => {
+  const container = card?.querySelector(".image-shader-container");
+  const image = container?.querySelector(".shadder-image");
+  if (!container || !image) return;
+
+  const mouse = { x: 0.5, y: 0.5 };
+  let target = { x: 0.5, y: 0.5 };
+  let prev = { x: 0.5, y: 0.5 };
+  let intensity = 0;
+  let frame = 0;
+  let texture = null;
+  let canvas = null;
+  let ctx = null;
+
+  const draw = () => {
+    const width = container.clientWidth;
+    const height = container.clientHeight;
+    if (!texture || !width || !height) return;
+
+    const s = getShared();
+    if (s.width !== width || s.height !== height) {
+      s.renderer.setSize(width, height, false);
+      s.width = width;
+      s.height = height;
+    }
+    if (canvas.width !== width || canvas.height !== height) {
+      canvas.width = width;
+      canvas.height = height;
+    }
+
+    s.camera.aspect = width / height;
+    s.camera.updateProjectionMatrix();
+
+    const u = s.material.uniforms;
+    u.u_texture.value = texture;
+    u.u_mouse.value.set(mouse.x, 1 - mouse.y);
+    u.u_prevMouse.value.set(prev.x, 1 - prev.y);
+    u.u_aberrationIntensity.value = Math.max(0, intensity - 0.05);
+
+    s.renderer.render(s.scene, s.camera);
+    ctx.drawImage(s.renderer.domElement, 0, 0);
+  };
+
+  // Runs only while something is moving, then stops
+  const tick = () => {
+    mouse.x += (target.x - mouse.x) * EASE;
+    mouse.y += (target.y - mouse.y) * EASE;
+    draw();
+
+    const moving =
+      Math.abs(target.x - mouse.x) > SETTLED ||
+      Math.abs(target.y - mouse.y) > SETTLED;
+    frame = moving ? requestAnimationFrame(tick) : 0;
+  };
+
+  const start = () => {
+    if (!frame && texture) frame = requestAnimationFrame(tick);
+  };
+
+  const getPoint = (event) => {
+    const rect = container.getBoundingClientRect();
+    return {
+      x: (event.clientX - rect.left) / rect.width,
+      y: (event.clientY - rect.top) / rect.height,
+    };
+  };
+
+  const onMove = (event) => {
+    prev = { ...target };
+    target = getPoint(event);
+    intensity = 1;
+    start();
+  };
+
+  const onEnter = (event) => {
+    target = getPoint(event);
+    Object.assign(mouse, target);
+    start();
+  };
+
+  const onLeave = () => {
+    target = { ...prev };
+    start();
+  };
+
+  // Reuses the image next/image already downloaded
+  const init = () => {
+    if (texture || !image.naturalWidth) return;
+
+    canvas = document.createElement("canvas");
+    canvas.style.cssText =
+      "position:absolute;inset:0;width:100%;height:100%;display:block";
+    ctx = canvas.getContext("2d");
+
+    texture = new THREE.Texture(image);
+    texture.needsUpdate = true;
+
+    container.appendChild(canvas);
+    draw();
+    image.style.display = "none";
+  };
+
+  // Set up a card only when it gets close to the screen
+  const visibility = new IntersectionObserver(
+    ([entry]) => {
+      if (!entry.isIntersecting) return;
+      visibility.disconnect();
+      if (image.complete && image.naturalWidth) init();
+      else image.addEventListener("load", init, { once: true });
+    },
+    { rootMargin: "200px" },
+  );
+  visibility.observe(container);
+
+  const resize = new ResizeObserver(draw);
+  resize.observe(container);
+
+  container.addEventListener("mousemove", onMove);
+  container.addEventListener("mouseenter", onEnter);
+  container.addEventListener("mouseleave", onLeave);
+
+  return () => {
+    cancelAnimationFrame(frame);
+    visibility.disconnect();
+    resize.disconnect();
+    image.removeEventListener("load", init);
+    container.removeEventListener("mousemove", onMove);
+    container.removeEventListener("mouseenter", onEnter);
+    container.removeEventListener("mouseleave", onLeave);
+    texture?.dispose();
+    canvas?.remove();
+    image.style.display = "";
+  };
 };

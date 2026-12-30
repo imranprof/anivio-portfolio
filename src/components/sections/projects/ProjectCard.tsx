@@ -2,12 +2,9 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useGSAP } from "@gsap/react";
-import gsap from "gsap";
-import { useEffect, useRef } from "react";
+import { useRef } from "react";
 import { hasProjectHoverAnimation } from "@/app/animations/hasProjectHoverAnimation";
-import { hasAbrShaderAnimation } from "@/app/animations/hasAbrShaderAnimation"
-
-
+import { hasAbrShaderAnimation } from "@/app/animations/hasAbrShaderAnimation";
 
 type projectProps = {
   data: {
@@ -22,14 +19,19 @@ type projectProps = {
 }
 
 const ProjectCard = ({ data }: projectProps) => {
-  const { id, title, main_img, thumb_img, year, tag, slug } = data
+  const { title, main_img, thumb_img, year, tag, slug } = data
 
   const cardRef = useRef<HTMLDivElement>(null);
 
   useGSAP(() => {
-    hasProjectHoverAnimation(cardRef);
-    hasAbrShaderAnimation();
-  });
+    const cleanHover = hasProjectHoverAnimation(cardRef);
+    const cleanShader = hasAbrShaderAnimation(cardRef.current); // this card only
+
+    return () => {
+      cleanHover?.();
+      cleanShader?.();
+    };
+  }, { scope: cardRef });
 
   return (
     <div ref={cardRef} className="relative w-full aspect-square group">
@@ -39,6 +41,7 @@ const ProjectCard = ({ data }: projectProps) => {
             alt="ani-addons"
             height={1280}
             width={1920}
+            sizes="(max-width: 768px) 200vw, 1200px"
             className="w-full h-full object-cover group-hover:scale-105 transition-all duration-500 shadder-image inset-0 absolute" />
         </div>
 
@@ -47,6 +50,7 @@ const ProjectCard = ({ data }: projectProps) => {
             alt="thumb"
             width={1000}
             height={1000}
+            sizes="(max-width: 768px) 40vw, 400px"
             className="w-full h-full object-cover" />
         </div>
 
@@ -59,8 +63,6 @@ const ProjectCard = ({ data }: projectProps) => {
             <div className="has-scramble opacity-0 tag text-[25px] font-sofia" data-text={tag}>{tag}</div>
           </div>
         </div>
-
-
       </Link>
     </div>
   )

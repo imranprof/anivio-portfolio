@@ -2,7 +2,7 @@ import { gsap } from "gsap";
 import { RefObject } from "react";
 import ScrambleTextPlugin from "gsap/ScrambleTextPlugin";
 
-gsap.registerPlugin(ScrambleTextPlugin) 
+gsap.registerPlugin(ScrambleTextPlugin);
 
 export const hasProjectHoverAnimation = (cardRef: RefObject<HTMLElement | null>) => {
   const card = cardRef.current;
@@ -19,27 +19,33 @@ export const hasProjectHoverAnimation = (cardRef: RefObject<HTMLElement | null>)
     ease: "cubic-bezier(0.1, 0.8, 0.2, 1)",
   });
 
-  scramTexts?.forEach((text)=>{
-    const orginalText = text.dataset.text;
-    tl.to(text, {
-    opacity: 1,
-    duration: .3,
-      scrambleText: {
-      text: `${orginalText}`, 
-      // chars: "THIS IS NEW TEXT", 
-    }
-  }, "<");
-
-  })
-
+  scramTexts?.forEach((text) => {
+    tl.to(
+      text,
+      {
+        opacity: 1,
+        duration: 0.3,
+        scrambleText: { text: `${text.dataset.text}` },
+      },
+      "<"
+    );
+  });
 
   // Play forward on hover
-  card.addEventListener("mouseenter", () => {
+  const onEnter = () => {
     tl.timeScale(1).play();
-  });
+  };
 
   // Reverse smoothly on hover out
-  card.addEventListener("mouseleave", () => {
+  const onLeave = () => {
     tl.timeScale(tl.duration() / 0.3).reverse();
-  });
+  };
+
+  card.addEventListener("mouseenter", onEnter);
+  card.addEventListener("mouseleave", onLeave);
+
+  return () => {
+    card.removeEventListener("mouseenter", onEnter);
+    card.removeEventListener("mouseleave", onLeave);
+  };
 };
