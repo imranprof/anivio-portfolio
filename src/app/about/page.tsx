@@ -1,8 +1,13 @@
+import AboutBody from "@/components/sections/about/AboutBody"
+import AboutHero from "@/components/sections/about/AboutHero"
 
 
 const AboutPage = () => {
   return (
-    <div>AboutPage</div>
+    <div className="pb-5">
+      <AboutHero />
+      <AboutBody />
+    </div>
   )
 }
 
