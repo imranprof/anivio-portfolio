@@ -153,21 +153,31 @@ export const hasAbrShaderAnimation = (card) => {
     start();
   };
 
-  // Reuses the image next/image already downloaded
+  let loading = false;
+  let disposed = false;
+
+  // Load a plain copy of the same URL (served from the browser cache).
+  // The on-page <img> reports a scaled size because of srcset, which breaks WebGL.
   const init = () => {
-    if (texture || !image.naturalWidth) return;
+    if (loading || disposed) return;
+    loading = true;
 
-    canvas = document.createElement("canvas");
-    canvas.style.cssText =
-      "position:absolute;inset:0;width:100%;height:100%;display:block";
-    ctx = canvas.getContext("2d");
+    new THREE.TextureLoader().load(image.currentSrc || image.src, (loaded) => {
+      if (disposed) {
+        loaded.dispose();
+        return;
+      }
 
-    texture = new THREE.Texture(image);
-    texture.needsUpdate = true;
+      canvas = document.createElement("canvas");
+      canvas.style.cssText =
+        "position:absolute;inset:0;width:100%;height:100%;display:block";
+      ctx = canvas.getContext("2d");
+      texture = loaded;
 
-    container.appendChild(canvas);
-    draw();
-    image.style.display = "none";
+      container.appendChild(canvas);
+      draw();
+      image.style.display = "none";
+    });
   };
 
   // Set up a card only when it gets close to the screen
@@ -190,6 +200,7 @@ export const hasAbrShaderAnimation = (card) => {
   container.addEventListener("mouseleave", onLeave);
 
   return () => {
+    disposed = true;
     cancelAnimationFrame(frame);
     visibility.disconnect();
     resize.disconnect();
